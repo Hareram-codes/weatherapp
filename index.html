@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weather Intelligence App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Weather Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.12/css/weather-icons.min.css">
+
+<style>
+.float { animation: float 4s ease-in-out infinite }
+@keyframes float { 50% { transform: translateY(-12px); } }
+.glass { backdrop-filter: blur(18px); }
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 min-h-screen text-white">
+
+<div class="max-w-7xl mx-auto p-6">
+
+<!-- HEADER -->
+<header class="text-center mb-10">
+  <h1 class="text-5xl font-extrabold">🌍 Weather Intelligence</h1>
+  <p class="text-slate-400 mt-2">Smart • Seasonal • Informative</p>
+</header>
+
+<!-- SEARCH -->
+<div class="flex justify-center mb-10">
+  <input id="cityInput" placeholder="Search city (Delhi, London...)"
+    class="w-full max-w-md px-4 py-3 rounded-l-xl text-black outline-none">
+  <button onclick="loadWeather()"
+    class="bg-yellow-400 hover:bg-yellow-500 px-6 rounded-r-xl font-bold text-black">
+    Search
+  </button>
+</div>
+
+<!-- CURRENT WEATHER -->
+<section id="current" class="hidden bg-white/10 glass rounded-3xl p-8 mb-10 shadow-xl">
+  <div class="grid md:grid-cols-3 gap-6 items-center">
+
+    <!-- TEXT -->
+    <div>
+      <h2 id="placeName" class="text-4xl font-bold"></h2>
+      <p id="updatedTime" class="text-sm text-slate-400 mt-1"></p>
+      <p id="season" class="text-slate-300 mt-2"></p>
+      <p id="description" class="text-lg text-slate-400 mt-1"></p>
+      <p id="temperature" class="text-6xl font-extrabold mt-4"></p>
+    </div>
+
+    <!-- ICON -->
+    <div class="text-center float">
+      <i id="weatherIcon" class="wi wi-day-sunny text-9xl text-yellow-300"></i>
+    </div>
+
+    <!-- TEMP CHART -->
+    <div>
+      <canvas id="tempChart"></canvas>
+    </div>
+
+  </div>
+</section>
+
+<!-- PROBABILITY + AQI -->
+<section class="grid md:grid-cols-4 gap-6 mb-10 text-center">
+  <div class="bg-white/10 rounded-2xl p-5">☀ Sun<br><span id="sunProb" class="text-3xl font-bold"></span>%</div>
+  <div class="bg-white/10 rounded-2xl p-5">🌧 Rain<br><span id="rainProb" class="text-3xl font-bold"></span>%</div>
+  <div class="bg-white/10 rounded-2xl p-5">⛈ Storm<br><span id="stormProb" class="text-3xl font-bold"></span>%</div>
+  <div id="aqiBox" class="rounded-2xl p-5 font-bold">
+    AQI<br><span id="aqi" class="text-3xl"></span>
+    <p id="aqiStatus" class="text-sm mt-1"></p>
+  </div>
+</section>
+
+<!-- DETAILS -->
+<section class="grid md:grid-cols-3 gap-6 mb-10 text-sm text-slate-200">
+  <div class="bg-white/10 rounded-2xl p-4">Feels Like: <span id="feels"></span>°C</div>
+  <div class="bg-white/10 rounded-2xl p-4">Humidity: <span id="humidity"></span>%</div>
+  <div class="bg-white/10 rounded-2xl p-4">Wind: <span id="wind"></span> km/h</div>
+  <div class="bg-white/10 rounded-2xl p-4">Visibility: <span id="visibility"></span> km</div>
+  <div class="bg-white/10 rounded-2xl p-4">Cloud Cover: <span id="cloud"></span>%</div>
+  <div class="bg-white/10 rounded-2xl p-4">Precipitation: <span id="precip"></span> mm</div>
+</section>
+
+<!-- EXTRA CHARTS -->
+<section class="grid md:grid-cols-3 gap-6">
+  <div class="bg-white/10 rounded-2xl p-5"><canvas id="rainChart"></canvas></div>
+  <div class="bg-white/10 rounded-2xl p-5"><canvas id="windChart"></canvas></div>
+  <div class="bg-white/10 rounded-2xl p-5"><canvas id="sunChart"></canvas></div>
+</section>
+
+</div>
+
+<script>
+let charts = {};
+
+function getSeason(month) {
+  if ([12,1,2].includes(month)) return "❄ Winter Season";
+  if ([3,4,5].includes(month)) return "☀ Summer Season";
+  if ([6,7,8].includes(month)) return "🌧 Monsoon Season";
+  return "🍂 Autumn Season";
+}
+
+function estimateAQI(humidity, wind, desc) {
+  let aqi = 70;
+  if (humidity > 70) aqi += 25;
+  if (wind < 6) aqi += 20;
+  if (desc.includes("rain")) aqi -= 25;
+  if (desc.includes("clear")) aqi -= 15;
+  return Math.max(20, Math.min(aqi, 200));
+}
+
+async function loadWeather() {
+  const inputCity = document.getElementById("cityInput").value || "Delhi";
+  const res = await fetch(`https://wttr.in/${inputCity}?format=j1`);
+  const data = await res.json();
+
+  const current = data.current_condition[0];
+  const area = data.nearest_area[0];
+
+  const cityName = area.areaName[0].value;
+  const country = area.country[0].value;
+
+  document.getElementById("current").classList.remove("hidden");
+
+  // PLACE FIX ✅
+  placeName.innerText = `${cityName}, ${country}`;
+  updatedTime.innerText = `Last updated: ${current.observation_time}`;
+  description.innerText = current.weatherDesc[0].value;
+  temperature.innerText = `${current.temp_C}°C`;
+  feels.innerText = current.FeelsLikeC;
+  humidity.innerText = current.humidity;
+  wind.innerText = current.windspeedKmph;
+  visibility.innerText = current.visibility;
+  cloud.innerText = current.cloudcover;
+  precip.innerText = current.precipMM;
+
+  const season = getSeason(new Date().getMonth()+1);
+  document.getElementById("season").innerText = season;
+
+  // ICON
+  const icon = document.getElementById("weatherIcon");
+  const desc = description.innerText.toLowerCase();
+  icon.className =
+    desc.includes("rain") ? "wi wi-rain text-9xl text-blue-400 float" :
+    desc.includes("cloud") ? "wi wi-cloudy text-9xl text-slate-300 float" :
+    "wi wi-day-sunny text-9xl text-yellow-300 float";
+
+  // PROBABILITY LOGIC
+  let sun = season.includes("Winter") ? 75 : 45;
+  let rain = season.includes("Monsoon") ? 70 : 30;
+  let storm = (current.temp_C > 30 && rain > 40) ? 45 : 15;
+
+  sunProb.innerText = sun;
+  rainProb.innerText = rain;
+  stormProb.innerText = storm;
+
+  // AQI
+  const aqi = estimateAQI(current.humidity, current.windspeedKmph, desc);
+  document.getElementById("aqi").innerText = aqi;
+  aqiBox.className =
+    aqi < 50 ? "bg-green-500 rounded-2xl p-5" :
+    aqi < 100 ? "bg-yellow-400 text-black rounded-2xl p-5" :
+    "bg-red-500 rounded-2xl p-5";
+
+  aqiStatus.innerText = aqi < 50 ? "Good" : aqi < 100 ? "Moderate" : "Poor";
+
+  const hours = data.weather[0].hourly;
+  const labels = hours.map(h => h.time.padStart(4,"0").slice(0,2)+":00");
+
+  draw("tempChart", labels, hours.map(h=>h.tempC), "Temp °C", "#facc15");
+  draw("rainChart", labels, hours.map(h=>h.chanceofrain), "Rain %", "#38bdf8");
+  draw("windChart", labels, hours.map(h=>h.windspeedKmph), "Wind km/h", "#a78bfa");
+  draw("sunChart", labels, hours.map(()=>sun), "Sun %", "#fde047");
+}
+
+function draw(id, labels, data, label, color) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), {
+    type: "line",
+    data: { labels, datasets: [{ data, label, borderColor: color, fill: true, backgroundColor: color+"33", tension: .4 }] },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: { x:{ticks:{color:"#e5e7eb"}}, y:{ticks:{color:"#e5e7eb"}} }
+    }
+  });
+}
+
+// Load default city
+loadWeather();
+</script>
+
+</body>
+</html>
